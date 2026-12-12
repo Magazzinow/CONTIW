@@ -105,6 +105,9 @@ nav button.on{color:var(--ink)}nav button.on svg{background:var(--pY);color:var(
 .ovp .big[data-new="P"]{background:var(--pY);color:var(--pYi);border:0}.ovp .big[data-new="C"]{background:var(--pM);color:var(--pMi);border:0}
 .ovp .big{min-height:64px;font-size:19px}
 h2{color:var(--ink);text-transform:none;font-size:18px;letter-spacing:0;font-weight:800}
+.avv{display:block;width:calc(100% + 2*max(4vw,14px));margin:0 calc(-1*max(4vw,14px));border:0;border-radius:0;text-align:left;font-weight:700;font-size:15px;padding:12px max(4vw,16px);padding-top:calc(12px + env(safe-area-inset-top));line-height:1.35}
+.avv+.avv{padding-top:12px}.avv.giallo{background:var(--y);color:#222}.avv.rosso{background:var(--red);color:#fff}
+.avv~.hd{padding-top:18px}
 /* documento stampabile */
 #print{display:none;background:#fff;color:#111}
 body.pv{padding:0;background:#fff}
@@ -305,6 +308,8 @@ const ask=(msg,ok,okLbl='Conferma')=>{$('#dlg').innerHTML=`<div class="ov" style
 
 /* ---------- dati ---------- */
 const KEY='contiw_greenart_v1';
+const adesso=()=>new Date().toISOString();
+const tomba=id=>{S.elim=S.elim||[];S.elim.push({id,t:adesso()});if(S.elim.length>1000)S.elim=S.elim.slice(-1000)};
 const DEF=()=>({v:1,settings:{nome:'GreenART',indirizzo:"Via dell'Artigianato 10, 25080 Moniga del Garda (BS)",piva:'04574480986',tel:'351 60 68 809',email:'info@greenartgarda.it',sito:'www.greenartgarda.it',iva:0,validita:30,notaFiscale:'',notePrev:'',logo:'',allegaContratto:true},clienti:[],listino:[],docs:[]});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
@@ -331,7 +336,7 @@ const go=v=>{view=v;render();window.scrollTo(0,0)};
 function render(){
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
  $('#nav').style.display=['edit','cli','voce'].includes(view)?'none':'';
- $('#app').innerHTML=({docs:vDocs,clienti:vClienti,listino:vListino,impo:vImpo,edit:vEdit,cli:vCli,voce:vVoce})[view]();
+ $('#app').innerHTML=(['docs','clienti','listino','impo'].includes(view)?avvisi():'')+({docs:vDocs,clienti:vClienti,listino:vListino,impo:vImpo,edit:vEdit,cli:vCli,voce:vVoce})[view]();
 }
 
 /* ---------- DOCUMENTI ---------- */
@@ -360,12 +365,12 @@ function newDoc(tipo,prev){
  const d=today(),anno=+d.slice(0,4);
  const doc={id:uid(),tipo,anno,numero:tipo==='P'?nextNum(tipo,anno):null,data:d,scadenza:tipo==='P'?addDays(d,num(S.settings.validita)||30):'',
   clienteId:prev?prev.clienteId:'',luogo:prev?prev.luogo:'',oggetto:prev?(prev.oggetto||''):'',toll:false,tollPct:'',accOn:true,accPct:'',accData:'',prevId:prev?prev.id:'',righe:[],acconti:[],
-  note:prev?(String(prev.note||'').trim()?prev.note:(S.settings.notePrev||'')):'',iva:prev?num(prev.iva):num(S.settings.iva),nuovo:true};
+  note:prev?(String(prev.note||'').trim()?prev.note:(S.settings.notePrev||'')):'',iva:prev?num(prev.iva):num(S.settings.iva),nuovo:true,agg:adesso()};
  S.docs.push(doc);cur=doc;save();go('edit');
 }
 function openDoc(id){cur=docById(id);if(cur)go('edit')}
 function closeEdit(){
- if(cur&&cur.nuovo&&!cur.clienteId&&!cur.righe.length&&!(cur.acconti||[]).length){S.docs=S.docs.filter(d=>d!==cur)}
+ if(cur&&cur.nuovo&&!cur.clienteId&&!cur.righe.length&&!(cur.acconti||[]).length){S.docs=S.docs.filter(d=>d!==cur);tomba(cur.id)}
  if(cur)delete cur.nuovo;save();cur=null;go('docs');
 }
 
@@ -429,7 +434,7 @@ function vEdit(){
  </div>`;
 }
 const updTot=()=>{const t=$('#tot');if(t)t.innerHTML=totHtml()};
-const touch=()=>{if(cur)delete cur.nuovo;saveSoon()};
+const touch=()=>{if(cur){delete cur.nuovo;cur.agg=adesso()}saveSoon()};
 
 function openPicker(){
  const draw=f=>S.listino.filter(v=>v.desc.toLowerCase().includes(f.toLowerCase())).sort((a,b)=>a.desc.localeCompare(b.desc,'it'))
@@ -556,9 +561,14 @@ function vImpo(){const s=S.settings;
  <label>Nota fiscale in fondo ai documenti<textarea data-s="notaFiscale" rows="2" placeholder="Se serve una dicitura fiscale, chiedila a chi ti segue la contabilità">${esc(s.notaFiscale)}</textarea></label>
  <label>Note standard dei preventivi (usate quando le note del preventivo sono vuote)<textarea data-s="notePrev" rows="3" placeholder="es. Tempi di esecuzione, esclusioni">${esc(s.notePrev)}</textarea></label>
  <label class="inl" style="margin-top:12px"><input type="checkbox" data-s="allegaContratto" ${s.allegaContratto!==false?'checked':''} style="width:24px;height:24px;margin:0"> Allega il contratto al PDF del preventivo</label></div>
- <h2>Backup</h2><div class="box"><p class="hint">I dati restano solo su questo telefono. Esporta un backup ogni settimana e salvalo su iCloud Drive.</p>
- <div class="row2"><button class="sec" data-act="exp">Esporta backup</button><button class="sec" data-act="imp">Importa backup</button></div>
- <p class="hint">${S.docs.length} documenti · ${S.clienti.length} clienti · ${S.listino.length} voci di listino</p></div>`;
+ <h2>Backup</h2><div class="box"><p style="margin:2px 0 6px;font-weight:700">${ultimoTxt()}</p><p class="hint">I dati restano solo su questo dispositivo. Esporta un backup ogni settimana e salvalo in iCloud Drive → Backup Green Art.</p>
+ <button class="big" data-act="exp">Esporta backup</button>
+ <p class="hint">${S.docs.length} documenti · ${S.clienti.length} clienti · ${S.listino.length} voci di listino</p></div>
+ <h2>iPhone ↔ iPad</h2><div class="box"><p class="hint" style="margin-top:0">Unisce i dati dell'altro dispositivo a quelli di qui, senza cancellare niente. Come si fa: sull'altro dispositivo <b>Esporta backup</b>; qui <b>Unisci dati da file</b> e poi <b>Esporta backup</b>; sull'altro <b>Unisci dati da file</b> con il file appena creato. Ora sono uguali.</p>
+ <button class="sec" data-act="sync">Unisci dati da file…</button></div>
+ <h2>Ripristino</h2><div class="box"><p class="hint" style="margin-top:0">Sostituisce tutti i dati di qui con quelli di un backup. Prima salvo una copia dei dati attuali.</p>
+ <button class="sec" data-act="imp">Importa backup (sostituisce tutto)</button>
+ ${copiaInfo()?`<button class="del" data-act="ripr">Torna ai dati di prima (${copiaInfo()})</button>`:''}</div>`;
 }
 
 /* ---------- scelta cliente con ricerca ---------- */
@@ -602,8 +612,8 @@ app.addEventListener('input',e=>{
  if(ds.f&&['luogo','note','iva','oggetto','tollPct','accPct'].includes(ds.f)){if(ds.f==='tollPct'||ds.f==='accPct'){cur[ds.f]=t.value.trim()===''?'':num(t.value);touch();return}cur[ds.f]=ds.f==='iva'?num(t.value):t.value;if(ds.f==='iva')updTot();touch();return}
  if(ds.c){curCli[ds.c]=t.value;return}
  if(ds.v){curVoce[ds.v]=ds.v==='prezzo'?num(t.value):t.value;return}
- if(ds.s&&t.type==='checkbox'){S.settings[ds.s]=t.checked;save();return}
- if(ds.s){S.settings[ds.s]=['iva','validita'].includes(ds.s)?num(t.value):t.value;saveSoon();return}
+ if(ds.s&&t.type==='checkbox'){S.settings[ds.s]=t.checked;S.settingsAgg=adesso();save();return}
+ if(ds.s){S.settingsAgg=adesso();S.settings[ds.s]=['iva','validita'].includes(ds.s)?num(t.value):t.value;saveSoon();return}
 });
 app.addEventListener('change',e=>{
  const t=e.target,f=t.dataset.f;if(!f||!cur)return;
@@ -635,43 +645,84 @@ app.addEventListener('click',e=>{
   case 'down':if(i<cur.righe.length-1){[cur.righe[i+1],cur.righe[i]]=[cur.righe[i],cur.righe[i+1]];touch();render()}break;
   case 'tolist':{const r=cur.righe[i];if(!r.desc.trim()){toast('Scrivi prima la descrizione');break}
    const ex=S.listino.find(v=>v.desc.trim().toLowerCase()===r.desc.trim().toLowerCase());
-   if(ex){ex.um=r.um;ex.prezzo=num(r.prezzo);toast('Prezzo aggiornato nel listino')}else{S.listino.push({id:uid(),desc:r.desc.trim(),um:r.um,prezzo:num(r.prezzo)});toast('Voce salvata nel listino')}save();break}
+   if(ex){ex.um=r.um;ex.prezzo=num(r.prezzo);ex.agg=adesso();toast('Prezzo aggiornato nel listino')}else{S.listino.push({id:uid(),desc:r.desc.trim(),um:r.um,prezzo:num(r.prezzo),agg:adesso()});toast('Voce salvata nel listino')}save();break}
   case 'fromprev':{const p=docById(cur.prevId),r=p.righe[i];cur.righe.push({desc:r.desc,qta:r.qta===''?'':num(r.qta),um:r.um,prezzo:num(r.prezzo)});touch();render();toast('Aggiunta: correggi la quantità fatta');break}
   case 'allprev':{const p=docById(cur.prevId);p.righe.forEach(r=>cur.righe.push({desc:r.desc,qta:r.qta===''?'':num(r.qta),um:r.um,prezzo:num(r.prezzo)}));touch();render();toast('Voci copiate');break}
   case 'adda':cur.acconti.push({data:today(),importo:0,nota:''});touch();render();break;
   case 'dela':ask('Eliminare questo acconto?',()=>{cur.acconti.splice(i,1);touch();render()},'Elimina');break;
   case 'toconto':{delete cur.nuovo;save();const p=cur;newDoc('C',p);toast('Conto creato dal preventivo '+numAnno(p));break}
-  case 'dup':{const d=JSON.parse(JSON.stringify(cur)),t=today();d.id=uid();d.data=t;d.anno=+t.slice(0,4);d.numero=d.tipo==='P'?nextNum(d.tipo,d.anno):null;if(d.tipo==='P')d.scadenza=addDays(t,num(S.settings.validita)||30);if(d.tipo==='C')d.acconti=[];delete d.nuovo;S.docs.push(d);cur=d;save();render();toast('Copia creata: '+tipoNome(d.tipo)+' '+docLbl(d));break}
-  case 'deldoc':ask(`Eliminare ${tipoNome(cur.tipo)} ${docLbl(cur)}? Non si può annullare.`,()=>{const id=cur.id;S.docs=S.docs.filter(d=>d!==cur);S.docs.forEach(d=>{if(d.prevId===id)d.prevId=''});cur=null;save();go('docs')},'Elimina');break;
+  case 'dup':{const d=JSON.parse(JSON.stringify(cur)),t=today();d.id=uid();d.data=t;d.anno=+t.slice(0,4);d.numero=d.tipo==='P'?nextNum(d.tipo,d.anno):null;if(d.tipo==='P')d.scadenza=addDays(t,num(S.settings.validita)||30);if(d.tipo==='C')d.acconti=[];delete d.nuovo;d.agg=adesso();S.docs.push(d);cur=d;save();render();toast('Copia creata: '+tipoNome(d.tipo)+' '+docLbl(d));break}
+  case 'deldoc':ask(`Eliminare ${tipoNome(cur.tipo)} ${docLbl(cur)}? Non si può annullare.`,()=>{const id=cur.id;S.docs=S.docs.filter(d=>d!==cur);tomba(id);S.docs.forEach(d=>{if(d.prevId===id){d.prevId='';d.agg=adesso()}});cur=null;save();go('docs')},'Elimina');break;
   case 'newcli':curCli={id:uid(),cognome:'',nome:'',indirizzo:'',localita:'',tel:'',email:'',piva:'',note:''};back='clienti';go('cli');break;
   case 'clix':if(back==='edit'){go('edit')}else go('clienti');break;
   case 'clisave':{if(!(curCli.cognome||'').trim()){toast('Serve almeno il cognome');break}
-   const ref=curCli._ref;const data={...curCli};delete data._ref;
+   const ref=curCli._ref;const data={...curCli,agg:adesso()};delete data._ref;
    if(ref){Object.assign(cliById(ref),data)}else S.clienti.push(data);
    save();toast('Cliente salvato');
    if(back==='edit'&&cur){cur.clienteId=data.id;if(!cur.luogo)cur.luogo=[data.indirizzo,data.localita].filter(Boolean).join(', ');touch();go('edit')}else go('clienti');break}
   case 'clidel':{const id=curCli._ref,n=S.docs.filter(d=>d.clienteId===id).length;
    if(n){toast('Il cliente ha '+n+' documenti: eliminali prima');break}
-   ask('Eliminare il cliente?',()=>{S.clienti=S.clienti.filter(c=>c.id!==id);save();go('clienti')},'Elimina');break}
+   ask('Eliminare il cliente?',()=>{S.clienti=S.clienti.filter(c=>c.id!==id);tomba(id);save();go('clienti')},'Elimina');break}
   case 'newvoce':curVoce={id:uid(),desc:'',um:'',prezzo:0};go('voce');break;
   case 'vocex':go('listino');break;
-  case 'vocesave':if(!curVoce.desc.trim()){toast('Scrivi la descrizione');break}if(!S.listino.includes(curVoce))S.listino.push(curVoce);save();toast('Voce salvata');go('listino');break;
-  case 'vocedel':ask('Eliminare la voce dal listino?',()=>{S.listino=S.listino.filter(v=>v!==curVoce);save();go('listino')},'Elimina');break;
+  case 'vocesave':if(!curVoce.desc.trim()){toast('Scrivi la descrizione');break}curVoce.agg=adesso();if(!S.listino.includes(curVoce))S.listino.push(curVoce);save();toast('Voce salvata');go('listino');break;
+  case 'vocedel':ask('Eliminare la voce dal listino?',()=>{S.listino=S.listino.filter(v=>v!==curVoce);tomba(curVoce.id);save();go('listino')},'Elimina');break;
   case 'logo':$('#fLogo').click();break;
-  case 'nologo':S.settings.logo='';save();render();break;
+  case 'nologo':S.settings.logo='';S.settingsAgg=adesso();save();render();break;
   case 'exp':esporta();break;
-  case 'imp':$('#fImp').click();break;
+  case 'imp':modoImp='sost';$('#fImp').click();break;
+  case 'sync':modoImp='unisci';$('#fImp').click();break;
+  case 'ripr':ask('Tornare ai dati di prima dell\'ultima importazione o unione?',ripristina,'Ripristina');break;
+  case 'vaibk':go('impo');break;
  }
 });
 
 /* backup: su iPhone apre "Condividi" per salvarlo in File/iCloud Drive (come MAGAZZINOW) */
+const KEY_BK='contiw_ultimo_backup',KEY_COPIA='contiw_copia_prima';
+const lsG=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsS=(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}};
+const giorni=iso=>Math.floor((Date.now()-new Date(iso).getTime())/86400000);
+const dataOra=iso=>new Date(iso).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const ultimoTxt=()=>{const u=lsG(KEY_BK);return u?`Ultimo backup: ${dataOra(u)} (${giorni(u)===0?'oggi':giorni(u)===1?'ieri':giorni(u)+' giorni fa'})`:'Nessun backup fatto finora'};
+const installata=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+function avvisi(){
+ let h='';
+ if(!installata&&/github\.io$/.test(location.hostname))h+=`<div class="avv giallo"><b>Stai usando CONTIW da Safari.</b> Qui i dati sono separati dall'app installata. Installala: Condividi → Aggiungi alla schermata Home, poi apri sempre l'icona gialla.</div>`;
+ if(S.docs.length||S.clienti.length){const u=lsG(KEY_BK),g=u?giorni(u):null;
+  if(g===null)h+=`<button class="avv rosso" data-act="vaibk">Nessun backup fatto. Tocca qui per farlo ora.</button>`;
+  else if(g>=14)h+=`<button class="avv rosso" data-act="vaibk">Ultimo backup ${g} giorni fa. Fallo subito: tocca qui.</button>`;
+  else if(g>=7)h+=`<button class="avv giallo" data-act="vaibk">Ultimo backup ${g} giorni fa. Tocca qui per farne uno.</button>`;}
+ return h;
+}
 async function esporta(){
- const nome='backup-contiw-'+today()+'.json',file=new File([JSON.stringify(S)],nome,{type:'application/json'});
- try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:nome});toast('Backup creato: salvalo su iCloud Drive');return}}
- catch(e){if(e&&e.name==='AbortError'){toast('Backup annullato');return}}
- try{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=nome;document.body.appendChild(a);a.click();a.remove();toast('Backup creato: salvalo su iCloud Drive')}
+ const nome='backup-contiw-'+today()+'.json',pack={...S,app:'contiw',dataBackup:adesso()};
+ const file=new File([JSON.stringify(pack)],nome,{type:'application/json'});
+ const fatto=()=>{lsS(KEY_BK,adesso());toast('Backup creato: salvalo in iCloud Drive');if(view==='impo'||view==='docs')render()};
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:nome});fatto();return}}
+ catch(e){if(e&&e.name==='AbortError'){toast('Backup annullato: nessun file salvato');return}}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=nome;document.body.appendChild(a);a.click();a.remove();fatto()}
  catch(e){toast('Download non disponibile qui: usa l\'app installata')}
 }
+/* ---- unione tra dispositivi: vince la modifica più recente, le cose eliminate restano eliminate ---- */
+function unisci(R){
+ const n={nuovi:0,agg:0,tolti:0};S.elim=S.elim||[];const rEl=R.elim||[];
+ for(const col of ['clienti','listino','docs']){
+  for(const r of (R[col]||[])){
+   const tb=S.elim.find(t=>t.id===r.id);if(tb&&tb.t>=(r.agg||''))continue;
+   const i=S[col].findIndex(x=>x.id===r.id);
+   if(i<0){S[col].push(JSON.parse(JSON.stringify(r)));n.nuovi++}
+   else if((r.agg||'')>(S[col][i].agg||'')){S[col][i]=JSON.parse(JSON.stringify(r));n.agg++}
+  }
+  for(const t of rEl){const i=S[col].findIndex(x=>x.id===t.id);if(i>=0&&(S[col][i].agg||'')<=t.t){S[col].splice(i,1);n.tolti++}}
+ }
+ for(const t of rEl)if(!S.elim.some(x=>x.id===t.id))S.elim.push(t);
+ if(R.settings&&(R.settingsAgg||'')>(S.settingsAgg||'')){S.settings=Object.assign(DEF().settings,R.settings);S.settingsAgg=R.settingsAgg}
+ // numeri di preventivo uguali creati sui due dispositivi
+ const visti={},doppi=[];for(const d of S.docs)if(d.tipo==='P'){const k=d.anno+'|'+d.numero;if(visti[k])doppi.push(numAnno(d));visti[k]=1}
+ n.doppi=[...new Set(doppi)];return n;
+}
+let modoImp='sost';
+const copiaInfo=()=>{try{const c=JSON.parse(lsG(KEY_COPIA));return c?'copia del '+dataOra(c.data):''}catch(e){return ''}};
+function ripristina(){let c=null;try{c=JSON.parse(lsG(KEY_COPIA))}catch(e){}if(!c)return;const att=S;S=c.dati;lsS(KEY_COPIA,JSON.stringify({data:adesso(),dati:att}));save();render();toast('Dati di prima ripristinati')}
 /* memoria permanente e funzionamento senza internet (solo sull'indirizzo definitivo https) */
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:'){try{
@@ -681,11 +732,16 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){try{
 }catch(e){}}
 $('#dlg').addEventListener('click',e=>{const n=e.target.closest('[data-new]');if(n){$('#dlg').innerHTML='';newDoc(n.dataset.new)}});
 $('#fLogo').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
- rd.onload=()=>{const img=new Image();img.onload=()=>{const sc=Math.min(1,900/img.width),cv=document.createElement('canvas');cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);S.settings.logo=cv.toDataURL('image/png');save();render();toast('Logo caricato')};img.src=rd.result};
+ rd.onload=()=>{const img=new Image();img.onload=()=>{const sc=Math.min(1,900/img.width),cv=document.createElement('canvas');cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);S.settings.logo=cv.toDataURL('image/png');S.settingsAgg=adesso();save();render();toast('Logo caricato')};img.src=rd.result};
  rd.readAsDataURL(f);e.target.value=''};
 $('#fImp').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
  rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d||!Array.isArray(d.docs)||!Array.isArray(d.clienti))throw 0;
-  ask(`Importare il backup (${d.docs.length} documenti, ${d.clienti.length} clienti)? I dati attuali verranno sostituiti.`,()=>{S=d;S.listino=S.listino||[];S.settings=Object.assign(DEF().settings,S.settings||{});save();render();toast('Backup importato')},'Importa')}
+  d.listino=d.listino||[];const quando=d.dataBackup?' del '+dataOra(d.dataBackup):'';
+  const copia=()=>lsS(KEY_COPIA,JSON.stringify({data:adesso(),dati:S}));
+  if(modoImp==='unisci')ask(`Unire il file${quando} (${d.docs.length} documenti, ${d.clienti.length} clienti) ai dati di qui? Non sostituisco niente e prima salvo una copia.`,()=>{if(!copia()){toast('Memoria piena: unione annullata');return}const n=unisci(d);save();render();
+    toast(`Fatto: ${n.nuovi} nuovi, ${n.agg} aggiornati${n.tolti?', '+n.tolti+' eliminati':''}. Ora esporta il backup per l'altro dispositivo.`);
+    if(n.doppi.length)setTimeout(()=>ask(`Attenzione: ci sono preventivi con lo stesso numero (${n.doppi.join(', ')}), creati sui due dispositivi. Apri uno dei due e cambia il numero.`,()=>{},'Ho capito'),300)},'Unisci');
+  else ask(`Sostituire tutti i dati di qui con il backup${quando} (${d.docs.length} documenti, ${d.clienti.length} clienti)? Prima salvo una copia dei dati attuali.`,()=>{if(!copia()){toast('Memoria piena: importazione annullata');return}S=d;delete S.app;delete S.dataBackup;S.settings=Object.assign(DEF().settings,S.settings||{});save();render();toast('Backup importato')},'Sostituisci')}
   catch(err){toast('File non valido')}};
  rd.readAsText(f);e.target.value=''};
 
